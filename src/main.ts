@@ -25,8 +25,9 @@ const params=new URLSearchParams(location.search)
 // Tests only exercise in-page controls. Never ask the OS to capture the
 // pointer from an automated session, even when testing the production build.
 const allowPointerLock=!navigator.webdriver&&!params.has('qa')&&!params.has('noLock')
+const settingsKey='adrift.settings'
 const prefs={music:37,effects:83,fov:71,sensitivity:48,sway:57,shadows:2048}
-try{Object.assign(prefs,JSON.parse(localStorage.getItem('adrift.settings')||'{}'))}catch{}
+try{Object.assign(prefs,JSON.parse(localStorage.getItem(settingsKey)||'{}'))}catch{}
 const audio=new Soundscape()
 const showPanel=(panel:string,heading='')=>{
   menu.classList.toggle('sub',!!panel)
@@ -98,11 +99,12 @@ async function run(){
   for(const k of Object.keys(prefs) as (keyof typeof prefs)[]){
     const input=$(k) as HTMLInputElement
     input.value=String(prefs[k])
-    input.oninput=()=>{prefs[k]=Number(input.value);localStorage.setItem('adrift.settings',JSON.stringify(prefs));applyPrefs(k==='shadows')}
+    input.oninput=()=>{prefs[k]=Number(input.value);localStorage.setItem(settingsKey,JSON.stringify(prefs));applyPrefs(k==='shadows')}
   }
   let volatile=false
   const existing=await readSave().catch(()=>{volatile=true;return undefined})
   const s=existing??createVoyage(deck.stations.start)
+  s.water??='empty'
   // Existing voyages predate the bell. Resume any saved dive on the brake.
   s.bell={...newBell(),...s.bell,direction:0,velocity:0}
   const player=new TransformNode('Foot position',scene)
@@ -173,6 +175,7 @@ async function run(){
     $('resetError').textContent=''
     try{
       await resetVoyage(s.id)
+      try{localStorage.removeItem(settingsKey)}catch{/* Blocked storage already loads the defaults. */}
       // Resume through the normal fresh-voyage path, with no old controller,
       // dive, fishing or camera state carried across from the paused session.
       location.reload()
@@ -248,7 +251,7 @@ async function run(){
     if(e.code==='Escape'){if(playing)pause();else showPanel('');return}
     if(!playing)return
     if(['Tab','Space','ControlLeft','KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
-    if(e.code==='Space'&&(control.task==='fish'||control.task==='meal')){
+    if(e.code==='Space'&&(control.task==='fish'||control.task==='meal'||control.task==='water')){
       if(!e.repeat)trigger('space',true,e.timeStamp)
       return
     }

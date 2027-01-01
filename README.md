@@ -8,7 +8,7 @@ Double-click **Play Adrift.cmd** or run **node serve.mjs** in the project folder
 
 One voyage is stored locally in IndexedDB. Drowning deletes it permanently. Graphics and sound preferences survive. Private windows and clearing browser data can discard the voyage.
 
-To start over, press **Esc** and choose **Reset game**, or use the same button on the title screen when you have a saved voyage. Confirm to permanently erase your progress, then select **Begin voyage** to start back on deck in daylight with full health, air and scuba tank. Your settings are preserved.
+To start over, press **Esc** and choose **Reset game**, or use the same button on the title screen when you have a saved voyage. Confirming permanently erases your progress and restores all settings to their defaults. Select **Begin voyage** to start back on deck in daylight with full health, air and scuba tank.
 
 To keep your cursor free, open [Adrift with mouse capture disabled](http://127.0.0.1:5184/?noLock). Click and drag to look around. It uses the same save. In the standard game, Escape releases the mouse and pauses the voyage.
 
@@ -28,6 +28,14 @@ Set `ADRIFT_AUTO_UPDATE=0` before launching to disable updates. The standalone Z
 - Take the catch to the port galley. Follow the station name above the view and press E. Hold the left mouse button or Space for each step. Release and hold again to begin the next step. For scaling and knife work, moving the mouse back and forth while holding speeds up the strokes. Use the wheel to adjust stove heat. The pan keeps cooking if you step away. Sit at the starboard table for dinner.
 - Take the stairs on the right of the stern down to the swim platform. G equips scuba gear. Use E or Space to enter the ocean. C dives, Space ascends and F toggles the dive light. Return to the surface by the stern ladder and press E. Stow the tank on deck with G to refill it.
 - The other starboard stairs lead to the observation deck. The lower cabins are down the port stairs at the helm. The bedroom lets you rest until dawn.
+
+## Drinking water
+
+1. Stop the yacht and walk to the center of the swim platform. Press **F**, then hold the left mouse button or **Space** for two seconds to lower the pail and collect seawater.
+2. Carry the pail to the port galley sink. Press **E** and hold the same button for four seconds to pour the seawater into the desalination unit and work the hand pump.
+3. Release and hold again for two seconds to drink. Each trip makes one glass. You can also press **Q** to leave it on the rack and return with **E** later.
+
+Releasing the button pauses the action. Stepping away or reloading keeps the last completed step. Rinse or refrigerate a fresh catch first to free your hands. Drinking is optional and has no effect on health or movement.
 
 ## A deep dive
 
@@ -53,7 +61,9 @@ The test scripts under tools use headless Edge with an isolated browser profile.
 
 The default output is native resolution up to 3840 × 2160. Graphics remain at native detail when performance dips. Camera sway and shadow quality are adjustable. A WebGL 2 fallback is available via the query string `?webgl`.
 
-Run `node tools/reset.mjs` with the dev server running to test resetting from both menus, cancellation, protection against stale tabs, and preference retention in an isolated browser profile.
+Run `node tools/water.mjs` with the dev server running to check collection, pumping, drinking, input and saved progress. Append `webgl` for the fallback renderer.
+
+Run `node tools/reset.mjs` with the dev server running to test resetting progress and settings from both menus, cancellation, and protection against stale tabs in an isolated browser profile.
 
 ### Performance checks
 

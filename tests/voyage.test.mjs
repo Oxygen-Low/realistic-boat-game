@@ -1,9 +1,53 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createVoyage, sail, weatherAt, breathe, cook, completeStep, Fishing, recipe} from '../src/voyage.ts'
+import {createVoyage, sail, weatherAt, breathe, cook, completeStep, Fishing, recipe, waterSteps, waterWaitReason, advanceWater} from '../src/voyage.ts'
 import {stations} from '../src/yachtWalk.ts'
 const start=()=>createVoyage(stations.start)
 function tick(seconds,fn){for(let i=0;i<seconds*60;i++)fn(1/60)}
+test('A saved water serving goes from the platform to the filter, then the glass',()=>{
+ let v=start()
+ assert.equal(v.water,'empty')
+ for(const [station,seconds,next] of [['dive',2,'seawater'],['sink',4,'fresh'],['sink',2,'empty']]){
+   assert.equal(waterWaitReason(v,station),'')
+   assert.ok(waterWaitReason(v,station==='dive'?'sink':'dive'))
+   const initial=v.water
+   let progress=0
+   tick(seconds/2,dt=>progress=advanceWater(v,progress,dt))
+   assert.ok(Math.abs(progress-.5)<1e-9)
+   assert.equal(structuredClone(v).water,initial)
+   tick(seconds/2,dt=>progress=advanceWater(v,progress,dt))
+   assert.equal(progress,1)
+   v=structuredClone(v)
+   assert.equal(v.water,next)
+ }
+ assert.equal(waterWaitReason(v,'dive'),'')
+})
+test('Collecting requires a stopped yacht, but filtering and drinking work under way',()=>{
+ const v=start()
+ for(const [speed,throttle] of [[.13,0],[-.13,0],[0,.1],[0,-.1]]){
+   Object.assign(v,{speed,throttle,water:'empty'})
+   assert.match(waterWaitReason(v,'dive'),/stop/)
+   for(const water of ['seawater','fresh']){
+     v.water=water
+     assert.equal(waterWaitReason(v,'sink'),'')
+   }
+ }
+})
+test('A loose catch takes priority at the sink until rinsed or refrigerated',()=>{
+ const v=start()
+ for(const water of ['empty','seawater','fresh']){
+   v.water=water
+   const {station}=waterSteps[water]
+   Object.assign(v.kitchen,{step:1,stored:false})
+   assert.match(waterWaitReason(v,station),/catch/)
+   v.kitchen.stored=true
+   assert.equal(waterWaitReason(v,station),'')
+   v.kitchen.stored=false
+   completeStep(v.kitchen)
+   assert.equal(waterWaitReason(v,station),'')
+   assert.equal(v.water,water)
+ }
+})
 test('Drowning is permanent, but a swimmer who surfaces in time recovers',()=>{
  const v=start()
  v.swim=true;v.depth=1

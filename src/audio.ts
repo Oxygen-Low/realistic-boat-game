@@ -46,10 +46,17 @@ export class Soundscape {
       src.connect(g)
     }else{
       // Short resonances and filtered transients for moving hardware and small props.
-      const [freq,decay,q]=({switch:[2400,.06,4],door:[520,.45,1.6],hatch:[209,.78,5],grab:[700,.17,2],plate:[3800,.19,16],rinse:[3400,.99,.6],cast:[1100,.36,.9],bite:[5200,.16,15],snap:[2900,.15,2],salt:[4900,.25,.8],sip:[370,.38,1]} as Record<string,number[]>)[name]??[310,.22,2]
+      const [freq,decay,q]=({switch:[2400,.06,4],door:[520,.45,1.6],hatch:[209,.78,5],grab:[700,.17,2],plate:[3800,.19,16],rinse:[3400,.99,.6],pump:[580,.33,2],cast:[1100,.36,.9],bite:[5200,.16,15],snap:[2900,.15,2],salt:[4900,.25,.8],sip:[370,.38,1]} as Record<string,number[]>)[name]??[310,.22,2]
       const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=freq;f.Q.value=q
       src.buffer=this.noise;src.connect(f).connect(g)
       g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(volume*this.effects,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+decay)
+      if(name==='pump'){
+        // The check valve clicks shut, followed by water trickling out.
+        f.frequency.setValueAtTime(freq,t)
+        f.frequency.exponentialRampToValueAtTime(3100,t+.21)
+        g.gain.setValueAtTime(.06*volume*this.effects,t+.042)
+        g.gain.linearRampToValueAtTime(.21*volume*this.effects,t+.12)
+      }
       if(name==='hatch'){
         const metal=c.createBiquadFilter(),strike=c.createGain()
         metal.type='bandpass';metal.frequency.value=1510;metal.Q.value=12

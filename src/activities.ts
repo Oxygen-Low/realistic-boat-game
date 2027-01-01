@@ -5,21 +5,21 @@ import {
 } from '@babylonjs/core'
 import '@babylonjs/loaders/glTF'
 import {type Voyage, type Fishing, clamp, smooth, mix,recipe} from './voyage'
+import {buildWater} from './water'
 
 const PI=Math.PI, tau=2*PI
 const v=(x:number,y:number,z:number)=>new V(x,y,z)
-export type Task='free'|'helm'|'fish'|'meal'|'climb'|'jump'|'equip'|'touch'|'boardBell'|'leaveBell'
+export type Task='free'|'helm'|'fish'|'meal'|'water'|'climb'|'jump'|'equip'|'touch'|'boardBell'|'leaveBell'
 export type Gesture={action:string,phase:number,left?:V,right?:V}
-export async function buildActivities(scene:Scene,boat:TransformNode,body:TransformNode){
+export type ActivityProps=ReturnType<typeof activityProps>
+function activityProps(scene:Scene){
   function mat(name:string,color:string,metal=0,rough=.44){
     const m=new PBRMaterial(name,scene);m.albedoColor=C.FromHexString(color).toLinearSpace()
     m.metallic=metal;m.roughness=rough;return m
   }
   const steel=mat('brushed steel','#c5cbcd',.85,.23),black=mat('nylon','#17252a',.14,.34)
   const brass=mat('brass','#b9974d',.74,.28), teak=mat('end grain','#be8456',0,.59)
-  const enamel=mat('porcelain','#e8efee',.05,.19),butter=mat('butter','#ffdb79',0,.39),yellow=mat('lemon rind','#f2b518')
-  const herb=mat('thyme','#577d27'),oil=mat('hot oil','#a78c37',.13,.1)
-  oil.alpha=.48
+  const enamel=mat('porcelain','#e8efee',.05,.19)
   function node(parent:TransformNode,name:string,x=0,y=0,z=0){
     const n=new TransformNode(name,scene);n.parent=parent;n.position.set(x,y,z);return n
   }
@@ -62,6 +62,14 @@ export async function buildActivities(scene:Scene,boat:TransformNode,body:Transf
     const path=profile.map(([x,y])=>v(x,y,0))
     return mount(M.CreateLathe(m.name,{shape:path,tessellation:64,sideOrientation:Mesh.DOUBLESIDE},scene),p,m,0,0,0)
   }
+  return {mat,steel,black,brass,teak,enamel,node,mount,batch,box,cyl,oval,ring,between,vessel}
+}
+export async function buildActivities(scene:Scene,boat:TransformNode,body:TransformNode){
+  const props=activityProps(scene)
+  const {mat,steel,black,brass,teak,enamel,node,mount,batch,box,cyl,oval,ring,between,vessel}=props
+  const butter=mat('butter','#ffdb79',0,.39),yellow=mat('lemon rind','#f2b518')
+  const herb=mat('thyme','#577d27'),oil=mat('hot oil','#a78c37',.13,.1)
+  oil.alpha=.48
   const [load,cuttingBoard,citrus,paringKnife]=await Promise.all([
     '/fish/ocean.glb','/galley/wooden_cutting_board/wooden_cutting_board.gltf',
     '/galley/lemon/lemon.gltf','/galley/fish_knife/fish_knife.gltf'
@@ -308,6 +316,7 @@ export async function buildActivities(scene:Scene,boat:TransformNode,body:Transf
     n.computeWorldMatrix(true)
     return V.TransformCoordinates(V.TransformCoordinates(local,n.getWorldMatrix()),inverse)
   }
+  const updateWater=buildWater(props,body,bench,toBody)
   return function update(s:Voyage,task:Task,f:Fishing,progress:number,held:boolean,t:number,waterHeight:(x:number,z:number)=>number):Gesture{
     body.computeWorldMatrix(true).invertToRef(inverse)
     const k=s.kitchen,i=k.step
@@ -530,6 +539,6 @@ export async function buildActivities(scene:Scene,boat:TransformNode,body:Transf
       gesture={action:i===17?'eat':i===1?'carry':cutting?'cut':'cook',
         phase:p,left,right:tool.isEnabled()?toBody(tool):right}
     }
-    return gesture
+    return updateWater(s,task,progress,held,t,boatWater) ?? gesture
   }
 }

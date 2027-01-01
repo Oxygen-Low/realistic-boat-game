@@ -17,6 +17,14 @@ try{
   },label)
   const state=()=>page.evaluate(()=>window.qa.s)
   const saved=()=>page.evaluate(async()=>(await import('/src/storage.ts')).readSave())
+  const prefs=()=>page.evaluate(()=>window.qa.prefs)
+  const savedPrefs=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('adrift.settings')))
+  const changeSettings=async()=>{
+    await page.click('#settings')
+    for(const slider of await page.locator('#prefs input[type=range]').all())await slider.press('Home')
+    await page.selectOption('#shadows','0')
+    await page.click('#back')
+  }
   const open=async()=>{
     await page.click('#resetGame')
     await page.locator('#resetDialog[open]').waitFor()
@@ -26,9 +34,11 @@ try{
   await ready('Begin')
   assert.equal(await page.isVisible('#resetGame'),false)
   const initial=await state()
-  await page.click('#settings')
-  await page.locator('#music').press('Home')
-  await page.click('#back')
+  const defaults=await prefs()
+  await changeSettings()
+  const custom=await prefs()
+  assert.notDeepEqual(custom,defaults)
+  assert.deepEqual(await savedPrefs(),custom)
   await page.click('#start')
   await page.evaluate(async()=>{
     const {s,persist}=window.qa
@@ -49,6 +59,7 @@ try{
     await page.locator('#resetDialog').waitFor({state:'hidden'})
     assert.deepEqual(await state(),paused)
     assert.equal((await saved()).id,paused.id)
+    assert.deepEqual(await savedPrefs(),custom)
   }
 
   async function reset(oldId){
@@ -61,22 +72,27 @@ try{
     assert.notEqual(fresh.id,oldId)
     assert.ok(fresh.hour>=8&&fresh.hour<=17,'Expected daylight')
     assert.deepEqual(fresh,{...initial,id:fresh.id,hour:fresh.hour,seed:fresh.seed})
-    assert.deepEqual(await page.evaluate(()=>[window.qa.control.task,window.qa.prefs.music]),['free',0])
+    assert.equal(await page.evaluate(()=>window.qa.control.task),'free')
+    assert.equal(await savedPrefs(),null)
+    assert.deepEqual(await prefs(),defaults)
     return fresh.id
   }
   const next=await reset(paused.id)
+  await changeSettings()
   await page.click('#start')
   await page.keyboard.press('Escape')
   await ready('Resume')
   await page.reload()
   await ready('Continue')
   assert.equal((await state()).id,next)
+  assert.deepEqual(await prefs(),custom)
   // Simulate a stale tab still showing the previous voyage.
   await page.evaluate(id=>window.qa.s.id=id,paused.id)
   await open()
   await page.click('#confirmReset')
   await page.locator('#resetError').waitFor()
   assert.equal((await saved()).id,next)
+  assert.deepEqual(await savedPrefs(),custom)
   await page.click('#cancelReset')
   await page.evaluate(id=>window.qa.s.id=id,next)
   await reset(next)

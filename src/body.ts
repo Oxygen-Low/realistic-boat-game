@@ -225,6 +225,18 @@ function armIntent(p: BodyPose, s: number, step: number, movement: number) {
     direction = right ? v(.28, -.17, 1) : v(.33, -.39 + crank*.23, .94)
     normal = right ? v(1, .42, -.12) : v(-.4, .91, -.19)
     grip = right ? .94 : .82
+  } else if ((p.action === 'water' || p.action === 'pour') && provided) {
+    // Close around the line and handles. The other hand braces on the counter.
+    const turn = p.action === 'pour' ? p.phase : 0
+    direction = right ? v(-.35-.56*turn, -.39+.3*turn, .86-.69*turn) : v(.2, -.12, 1)
+    normal = right ? v(.24, 1, .1) : v(0, 1, 0)
+    grip = right ? .83 : .09
+  } else if (p.action === 'drink' && !right) {
+    // Support the tumbler from the side and follow its tilt with the wrist.
+    const tilt = p.phase * 1.32
+    direction = v(.16, sin(tilt), cos(tilt))
+    normal = v(-1, .15, 0)
+    grip = .35
   } else if (['cut', 'cook', 'eat', 'carry'].includes(p.action) || (p.action === 'grab' && provided)) {
     const eat = p.action === 'eat' && right
     const carry = p.action === 'carry'

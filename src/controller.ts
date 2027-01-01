@@ -1,5 +1,5 @@
 import { Vector3 as V, TransformNode, type Scene } from '@babylonjs/core'
-import { type Voyage, Fishing, angle, mix, clamp, smooth, recipe, waitReason, completeStep, breathe, cook, sail, type Pose, bellLimit, docked, hoist, walkBell } from './voyage'
+import { type Voyage, Fishing, angle, mix, clamp, smooth, recipe, waitReason, completeStep, breathe, cook, sail, type Pose, bellLimit, docked, hoist, walkBell, stopped, waterSteps, waterWaitReason, advanceWater } from './voyage'
 import type {Task,Gesture} from './activities'
 import type {buildYacht} from './yacht'
 import {halfBeam,stations,bellDock} from './yachtWalk'
@@ -9,10 +9,15 @@ const PI=Math.PI
 type Deck=ReturnType<typeof buildYacht>
 const el=(s:string)=>document.getElementById(s)!
 const names:Record<string,string>={fish:'Take the fishing rod',helm:'Take the helm',dive:'Enter water',ladder:'Enter water',light:'Cabin lights',door:'Sliding door',cabin:'Cabin door',bed:'Rest until dawn',fridge:'Refrigerator',sink:'Sink',pan:'Hob',prep:'Chopping board',eat:'Dining table'}
-const destination:Record<string,string>={fish:'Port stern',sink:'Galley sink',prep:'Chopping board',pan:'Hob',eat:'Dining table',fridge:'Refrigerator'}
+const destination:Record<string,string>={fish:'Port stern',dive:'Swim platform',sink:'Galley sink',prep:'Chopping board',pan:'Hob',eat:'Dining table',fridge:'Refrigerator'}
 names.bell='Board diving bell'
 const hatchOpen=2.08,crossEnd=hatchOpen+1.91,transferTime=crossEnd+.97
 const cutting=[2,3,4,15]
+const waterCues={
+  empty:[[.39,'splash',.28]],
+  seawater:[[.15,'rinse'],[.36,'pump'],[.49,'pump'],[.62,'pump'],[.75,'pump'],[.88,'pump']],
+  fresh:[[.55,'sip'],[.95,'plate']]
+} as const
 const input=(k:string,s:string)=>'<span><kbd>'+k+'</kbd>'+s+'</span>'
 const secs=(n:number)=>Math.floor(n/60)+':'+Math.floor(n%60).toString().padStart(2,'0')
 export class Controller {
@@ -56,7 +61,7 @@ export class Controller {
     let closest='',score=1.27
     for(const [key,pos] of Object.entries(stations)){
       if(key==='start'||Math.abs(p.y-pos.y)>.42)continue
-      if(['sink','prep','pan','eat'].includes(key)&&key!==focus)continue
+      if(['prep','pan','eat'].includes(key)&&key!==focus)continue
       const d=Math.hypot(pos.x-p.x,pos.z-p.z)
       const relative=Math.abs(angle(pos.yaw-p.yaw))
       const bias=key==='door'||key==='cabin'?0:relative*.13
@@ -71,7 +76,7 @@ export class Controller {
     return Math.hypot(w.x-p.x,w.z-p.z)
   }
   private change(task:Task,key='',pitch=.1){
-    this.needsRelease=task==='meal'&&this.held
+    this.needsRelease=(task==='meal'||task==='water')&&this.held
     this.task=task;this.since=0;this.progress=0;this.drag=0;this.lastCue=-1;this.held=false;this.faceOffset=0
     this.target=key?{...stations[key],pitch}:undefined
   }
@@ -104,7 +109,7 @@ export class Controller {
     const s=this.s,p=s.player,out=s.bell.aboard
     if(!docked(s.bell)){this.notice('Raise the bell to the platform before opening the hatch');return}
     if(!out){
-      if(Math.abs(s.speed)>.12||s.throttle!==0){this.notice('Shift to neutral and stop the yacht first');return}
+      if(!stopped(s)){this.notice('Shift to neutral and stop the yacht first');return}
       if(s.kitchen.step===1&&!s.kitchen.stored){this.notice('Stow your catch in the galley first');return}
       s.speed=0;s.engine=false;s.gear=false;s.torch=false
     }
@@ -153,7 +158,7 @@ export class Controller {
     if(s.bell.aboard){this.bellKey(code);return}
     if(code==='KeyQ'){
       if(this.task==='meal'&&k.step===7)this.deck.interact('fridge')
-      if(['fish','meal','helm'].includes(this.task)){this.change('free');this.persist()}
+      if(['fish','meal','water','helm'].includes(this.task)){this.change('free');this.persist()}
       return
     }
     if(this.task==='helm'){
@@ -170,6 +175,7 @@ export class Controller {
     }
     if(code==='Space'&&this.canJump){this.jump();return}
     if(code==='KeyG'&&s.player.z<-10.85&&s.player.y<.81){this.change('equip');this.audio.cue('grab');return}
+    if(code==='KeyF'&&n==='dive'){this.beginWater(n);return}
     if(code!=='KeyE'||!n)return
     if(n==='bell'){this.crossBell();return}
     if(n==='helm'){this.change('helm',n,.247);this.audio.cue('grab');return}
@@ -184,14 +190,16 @@ export class Controller {
       if(n==='fridge')this.deck.interact('fridge')
       return
     }
+    if(n==='sink'){this.beginWater(n);return}
     this.touch=n;this.change('touch');this.audio.cue(n==='light'?'switch':'door')
   }
   pointer(down:boolean,time=performance.now()){
+    if(this.task==='water'&&this.needsRelease&&down)return
     this.needsRelease=false
     if(!down)this.drag=0
     if(this.held===down)return
     this.held=down
-    if(this.task==='meal')this.display()
+    if(this.task==='meal'||this.task==='water')this.display()
     if(this.task==='fish'){
       if(down){
         this.drawStart=time
@@ -213,7 +221,7 @@ export class Controller {
   look(dx:number,dy:number,sensitivity:number){
     const p=this.s.player,delta=dx*sensitivity
     if(this.task==='meal'){this.stroke(dx,dy);return}
-    if(this.task==='jump'||this.task==='climb'||this.crossing)return
+    if(this.task==='jump'||this.task==='climb'||this.task==='water'||this.crossing)return
     if(this.target){
       this.faceOffset=clamp(this.faceOffset+delta,this.task==='helm'?-1.45:-.63,this.task==='helm'?1.45:.63)
       this.target.pitch=clamp(this.target.pitch+dy*sensitivity,-1.4,1.48)
@@ -291,6 +299,30 @@ export class Controller {
     }else{s.depth=0;s.torch=false}
     s.swim=jump;this.change('free');this.persist()
   }
+  private beginWater(station:'dive'|'sink'){
+    const wait=waterWaitReason(this.s,station)
+    if(wait){this.notice(wait);return}
+    this.change('water',station,station==='dive'?1.07:this.s.water==='seawater'?.72:.64)
+    // The pump sits on the draining rack beside the basin used for the catch.
+    if(station==='sink')this.target!.z-=.34
+  }
+  private water(dt:number){
+    if(!this.held||this.since<.39)return
+    const s=this.s,cues=waterCues[s.water],before=this.progress
+    this.progress=advanceWater(s,before,dt)
+    for(const [at,cue,volume] of cues){
+      if(before<at&&this.progress>=at)this.audio.cue(cue,volume)
+    }
+    if(this.progress<1)return
+    if(s.water==='fresh'){
+      this.beginWater('sink')
+      this.notice('Fresh water ready')
+    }else{
+      this.change('free')
+      this.notice(s.water==='seawater'?'Seawater collected  ·  Take it to the galley sink':'You drank the fresh water')
+    }
+    this.persist()
+  }
   private meal(dt:number){
     if(!this.held||this.since<.39)return
     const k=this.s.kitchen,i=k.step,r=recipe[i]
@@ -331,7 +363,8 @@ export class Controller {
       const goal=this.target
       const f=1-Math.exp(-dt*9)
       p.x=mix(p.x,goal.x,f);p.y=mix(p.y,goal.y,f);p.z=mix(p.z,goal.z,f)
-      p.pitch=mix(p.pitch,goal.pitch,f);p.yaw+=angle(goal.yaw-p.yaw)*f
+      const sip=this.task==='water'&&s.water==='fresh'?smooth((this.progress-.22)/.28)*(1-smooth((this.progress-.69)/.29)):0
+      p.pitch=mix(p.pitch,goal.pitch-.37*sip,f);p.yaw+=angle(goal.yaw-p.yaw)*f
     }
     this.seated=mix(this.seated,this.task==='meal'&&k.step===17?1:0,1-Math.exp(-dt*6))
     switch(this.task){
@@ -345,6 +378,7 @@ export class Controller {
         break
       }
       case 'meal':this.meal(dt);break
+      case 'water':this.water(dt);break
       case 'touch':
         this.progress=clamp(this.since/.64)
         if(this.progress>=.43&&this.lastCue<0){
@@ -414,13 +448,13 @@ export class Controller {
       if(f.state==='waiting')label='Line out  ·  Wait for a bite'
       const action=f.state==='bite'?'Strike':f.state==='ready'?(this.held?'Release':'Hold') :f.state==='waiting'?'Retrieve':f.state==='fight'?'Reel':''
       keys=(action?input('LMB / Space',action):'')+input('Q','Put away')
-    }else if(this.task==='meal'){
-      const wait=waitReason(k)
-      label=wait||r[1]
+    }else if(this.task==='meal'||this.task==='water'){
+      const meal=this.task==='meal',wait=meal?waitReason(k):''
+      label=meal?wait||r[1]:waterSteps[s.water].label
       if(!wait&&(this.held||this.progress>0))label+='  ·  '+Math.floor(this.progress*100)+'%'
-      const action=this.needsRelease?'Release, then hold again':cutting.includes(k.step)?'Hold · Swipe to speed up':'Hold'
+      const action=this.needsRelease?'Release, then hold again':meal&&cutting.includes(k.step)?'Hold · Swipe to speed up':'Hold'
       keys=input('LMB / Space',action)
-      if(r[0]==='pan')keys+=input('Scroll','Heat')
+      if(meal&&r[0]==='pan')keys+=input('Scroll','Heat')
       keys+=input('Q','Step away');gauge=this.progress
     }else if(this.task==='free'){
       if(s.swim){
@@ -430,13 +464,16 @@ export class Controller {
         else keys=input('Space','Rise')+input('C','Dive')+(s.gear?input('F','Torch'):'')
         if(s.air<12){label='Surface now';gauge=s.air/12}
       }else{
-        if(n)keys=input('E',k.stored&&n==='fridge'?'Retrieve catch':n===r[0]?r[1]:n==='fridge'&&k.step===1?'Refrigerate catch':names[n]||n)
+        if(n==='sink'&&(k.stored||r[0]!=='sink'))keys=input('E',s.water==='empty'?'Water filter':waterSteps[s.water].label)
+        else if(n)keys=input('E',k.stored&&n==='fridge'?'Retrieve catch':n===r[0]?r[1]:n==='fridge'&&k.step===1?'Refrigerate catch':names[n]||n)
+        if(n==='dive'&&s.water==='empty')keys+=input('F',waterSteps.empty.label)
         if(p.z<-10.85&&p.y<.81){
           keys+=input('G',s.gear?'Stow scuba':'Equip scuba')
           if(n!=='bell')hint='Diving bell  ·  Port end of the swim platform'
         }
         else if(this.canJump)keys+=input('Space','Jump')
         if(k.step&&!k.stored)hint=r[1]+'  ·  '+destination[r[0]]
+        else if(s.water!=='empty')hint=waterSteps[s.water].label+'  ·  '+destination.sink
         if(this.keys.has('Tab'))hint=Object.entries(stations).filter(([key,a])=>key!=='start'&&Math.abs(p.y-a.y)<.72)
           .map(([key,a])=>{const d=Math.hypot(p.x-a.x,p.z-a.z),ang=angle(Math.atan2(a.x-p.x,a.z-p.z)-p.yaw)
             return {d,str:['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(ang*4/PI)+8)%8]+' '+(destination[key]??names[key])+' '+d.toFixed(1)+'m'}})

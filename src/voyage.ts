@@ -32,13 +32,36 @@ export function walkBell(x:number,z:number){
   const ratio=.735/Math.max(.735,Math.hypot(x,z))
   return {x:x*ratio,z:z*ratio}
 }
+// Only a completed step changes the contents saved with the voyage.
+export const waterSteps={
+  empty:{station:'dive',label:'Collect seawater',seconds:2,next:'seawater'},
+  seawater:{station:'sink',label:'Filter seawater',seconds:4,next:'fresh'},
+  fresh:{station:'sink',label:'Drink fresh water',seconds:2,next:'empty'}
+} as const
+export type Water=keyof typeof waterSteps
 export const createVoyage=(start:Location)=>({
   id:crypto.randomUUID(), version:1, time:0, hour:16.8, seed:Math.random()*10,
   travelX:0,travelZ:0,heading:0,throttle:0,speed:0,steer:0,engine:false,
   lights:false,gear:false,torch:false,swim:false,depth:0,health:100,air:60,tank:1200,bell:newBell(),
+  water:'empty' as Water,
   player:{...start,pitch:.028}, kitchen:{step:0,heat:0,temperature:21,front:0,back:0,burn:0,stored:false,meals:0}
 })
 export type Voyage=ReturnType<typeof createVoyage>
+export const stopped=(s:Voyage)=>Math.abs(s.speed)<=.12&&s.throttle===0
+export function waterWaitReason(s:Voyage,station:'dive'|'sink'){
+  if(s.kitchen.step===1&&!s.kitchen.stored)return 'Rinse or refrigerate the catch first'
+  const step=waterSteps[s.water]
+  if(station!==step.station)return step.label+'  ·  '+(step.station==='dive'?'Swim platform':'Galley sink')
+  if(station==='dive'&&!stopped(s))return 'Shift to neutral and stop the yacht first'
+  return ''
+}
+export function advanceWater(s:Voyage,progress:number,dt:number){
+  const step=waterSteps[s.water],next=progress+dt/step.seconds
+  // A full hold at 60 Hz can finish a few rounding errors short of 1.
+  if(next<1-1e-9)return next
+  s.water=step.next
+  return 1
+}
 export const weatherAt=(time:number,seed:number)=>{
   const phase=time/410+seed*.08
   const front=Math.sin(phase*2.4-1.9)*.5+.5
