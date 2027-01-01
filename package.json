@@ -1,0 +1,26 @@
+{
+  "name": "adrift",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5184 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "preview": "node serve.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "start": "node serve.mjs"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^9.40.0",
+    "@babylonjs/loaders": "^9.40.0",
+    "@babylonjs/materials": "^9.40.0",
+    "@babylonjs/serializers": "^9.40.0",
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@fontsource-variable/cormorant-garamond": "^6.0.2",
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource/ibm-plex-mono": "^6.0.2",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

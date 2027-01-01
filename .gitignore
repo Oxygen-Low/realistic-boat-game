@@ -1,0 +1,7 @@
+node_modules/
+dist/
+originals/
+qa-output/
+*.log
+.vite/
+__pycache__/

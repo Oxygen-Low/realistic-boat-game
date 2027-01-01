@@ -1,0 +1,44 @@
+ADRIFT
+South Pacific · Open Water
+
+Fish by Artec 3D / Artec Group Inc.
+https://www.artec3d.com/3d-models/fish
+Original source Fish OBJ. The mesh was oriented, scaled, retopologized
+by decimation, shaded and fitted with animation targets for gills, tail
+and fins. The source archive includes Creative Commons Attribution 3.0
+Unported, reproduced in fish/license.txt.
+https://creativecommons.org/licenses/by/3.0/
+The source web page also lists Creative Commons Attribution 4.0.
+https://creativecommons.org/licenses/by/4.0/
+
+Player based on MakeHuman, including system assets and skinning data.
+See body/CREDITS.txt for authors, source files and CC0 terms.
+https://static.makehumancommunity.org/about/license.html
+
+Textures and HDR skies from Poly Haven (CC0)
+https://polyhaven.com/license
+https://polyhaven.com/a/teak_veneer
+https://polyhaven.com/a/wood_table_001
+https://polyhaven.com/a/leather_white
+https://polyhaven.com/a/rough_linen
+https://polyhaven.com/a/marble_01
+https://polyhaven.com/a/kloppenheim_03_puresky
+https://polyhaven.com/a/qwantani_sunset_puresky
+https://polyhaven.com/a/wooden_cutting_board
+https://polyhaven.com/a/lemon
+https://polyhaven.com/a/fish_knife
+
+Marble 003 worktops from ambientCG (CC0)
+https://ambientcg.com/view?id=Marble003
+
+Original music, foley and ambience created for Adrift with OpenAI Sound.
+The four score cues play dynamically with time of day, weather and depth.
+
+Babylon.js core and glTF loader, Apache 2.0. See licenses/babylon.txt.
+https://github.com/BabylonJS/Babylon.js
+Shader translation assets distributed with Babylon.js
+https://github.com/KhronosGroup/glslang
+https://github.com/BabylonJS/twgsl
+
+Cormorant Garamond, Manrope and IBM Plex Mono via Fontsource.
+The corresponding SIL Open Font Licences are in licenses/.

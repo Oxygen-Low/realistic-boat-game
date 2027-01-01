@@ -1,0 +1,16 @@
+The yacht uses these Poly Haven textures under CC0.
+
+Teak Veneer       https://polyhaven.com/a/teak_veneer
+Wood Table 001    https://polyhaven.com/a/wood_table_001
+Leather White     https://polyhaven.com/a/leather_white
+Marble 01         https://polyhaven.com/a/marble_01
+Rough Linen       https://polyhaven.com/a/rough_linen
+
+These materials use diffuse, OpenGL normal and packed ambient occlusion,
+roughness and metallic maps at 1K or 2K.
+
+https://polyhaven.com/license
+
+The galley stone uses the colour, roughness and normal maps from
+ambientCG Marble 003 under CC0.
+https://ambientcg.com/view?id=Marble003

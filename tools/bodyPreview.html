@@ -1,0 +1,64 @@
+<!doctype html><html><head><base href="/"><link rel="icon" href="data:,"></head><body style="margin:0">
+<canvas width="960" height="720"></canvas>
+<script type="module">
+import { Engine, Scene, Vector3 as V, FreeCamera, HemisphericLight, DirectionalLight, TransformNode, MeshBuilder, ShadowGenerator } from '@babylonjs/core'
+import { buildBody, SAILOR_HEAD_LAYER } from '/src/body.ts'
+const engine = new Engine(document.querySelector('canvas'),true)
+const scene = new Scene(engine)
+const camera = new FreeCamera('Head',new V(0,1.64,0),scene)
+camera.fov = 1.1
+camera.minZ = .02
+scene.clearColor.set(.39,.45,.48,1)
+new HemisphericLight('Sky', new V(0,1,.3),scene).intensity = 1.25
+const sun = new DirectionalLight('Sun',new V(-.4,-.6,-.5),scene)
+sun.intensity = 3
+const parent = new TransformNode('Base',scene)
+const body = await buildBody(scene,parent)
+const firstPersonMask = camera.layerMask
+const shadow = new ShadowGenerator(1024,sun)
+const parts = parent.getChildMeshes().filter(m=>(m.layerMask & SAILOR_HEAD_LAYER)!==0)
+for (const m of parent.getChildMeshes()) shadow.addShadowCaster(m,false)
+window.shadowParts = new Set()
+shadow.onBeforeShadowMapRenderMeshObservable.add(mesh=>{
+  if (parts.includes(mesh)) window.shadowParts.add(mesh.name)
+})
+const rod = MeshBuilder.CreateCylinder('rod', {diameter:.032, height:.55},scene)
+const handle = MeshBuilder.CreateBox('handle', {width:.021,height:.024,depth:.115},scene)
+const blade = MeshBuilder.CreateBox('blade', {width:.002,height:.04,depth:.187},scene)
+window.draw = function(mode) {
+  const view = mode.includes('wide')
+  const gear = mode.includes('gear')
+  const grab = mode.includes('grab')
+  const swim = mode.includes('swim')
+  const fish = mode.includes('fish')
+  const seated = mode.includes('seat')
+  const pitch = grab ? .83 : fish ? .72 : view ? .01 : 1.49
+  camera.layerMask = view ? firstPersonMask | SAILOR_HEAD_LAYER : firstPersonMask
+  window.shadowParts.clear()
+  camera.position.set(0,1.64,0)
+  camera.rotation.set(pitch,0,0)
+  if (view) {
+    camera.position.set(-.51,1.34,1.39)
+    camera.setTarget(new V(0,.82,-.1))
+  }
+  rod.setEnabled(fish)
+  handle.setEnabled(grab)
+  blade.setEnabled(grab)
+  rod.position.set(.205,1.16,.445)
+  rod.rotation.x = .58
+  handle.position.set(.03,1.043,.539)
+  blade.position.set(.03,1.029,.689)
+  for(let i=0;i<60;i++) body.update({
+    dt:1/60,time:3.5,speed:swim ? 1 : 0,pitch,gear,swim,dive:swim,action:grab?'cut':swim?'swim':fish?'fish':'idle',phase:.5,
+    seated:seated?.22:0,left:grab?new V(-.16,1.03,.54):fish?new V(.135,1.14,.373):undefined,
+    right:grab?new V(.03,1.043,.583):fish?rod.position:undefined
+  })
+  scene.render()
+  const actual = parts.filter(m=>scene.getActiveMeshes().contains(m))
+  if(parts.length!==4 || actual.length!==(view?4:0)) throw new Error('Unexpected head layer visibility in ' + mode)
+}
+window.draw('wide')
+engine.runRenderLoop(()=>scene.render())
+await scene.whenReadyAsync()
+window.ready=true
+</script></body></html>

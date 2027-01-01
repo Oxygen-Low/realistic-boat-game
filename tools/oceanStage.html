@@ -1,0 +1,32 @@
+<!doctype html><html><head><base href="/"></head><body style="margin:0"><canvas width="1536" height="864"></canvas>
+<script type="module">
+import {Scene, FreeCamera, TransformNode, Engine, WebGPUEngine, Vector3, ShadowGenerator} from '@babylonjs/core'
+import {buildYacht} from '../src/yacht.ts'
+import {buildOcean} from '../src/ocean.ts'
+const canvas=document.querySelector('canvas')
+const gpu=!location.search.includes('webgl')
+const engine=gpu?new WebGPUEngine(canvas):new Engine(canvas,true)
+if(gpu)await engine.initAsync()
+const scene=new Scene(engine)
+const boat=new TransformNode('boat',scene)
+const cam=new FreeCamera('Test',new Vector3(19,4.43,-21.4),scene)
+cam.minZ=.033;cam.maxZ=15000;cam.fov=.758
+cam.setTarget(new Vector3(-6,1.95,-3.35))
+const sea=buildOcean(scene,cam,boat)
+const yacht=buildYacht(scene,boat)
+const shadow=new ShadowGenerator(2048,sea.sun)
+shadow.usePercentageCloserFiltering=true;shadow.filteringQuality=ShadowGenerator.QUALITY_MEDIUM
+shadow.bias=.00035;shadow.normalBias=.008;shadow.setDarkness(.14)
+for(const m of boat.getChildMeshes().filter(m=>!m.material?.needAlphaBlending()&&m.getTotalVertices()>20)){shadow.addShadowCaster(m,false);m.receiveShadows=true}
+const params={time:27,dt:1/60,hour:16.8,rain:0,wind:.25,speed:0,underwater:false,depth:0,travelX:0,travelZ:0}
+window.draw=function(extra){
+ if(extra?.camera){cam.position.copyFromFloats(...extra.camera)}
+ if(extra?.angles)cam.rotation.copyFromFloats(...extra.angles)
+ cam.computeWorldMatrix()
+ Object.assign(params,extra)
+}
+window.draw()
+engine.runRenderLoop(()=>{sea.update(params);yacht.update(1/60,0,0,params.hour>16,params.rain);scene.render()})
+await scene.whenReadyAsync()
+window.qa={scene,engine}
+</script></body></html>
