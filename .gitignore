@@ -1,5 +1,6 @@
 node_modules/
 dist/
+.adrift-update/
 originals/
 qa-output/
 *.log

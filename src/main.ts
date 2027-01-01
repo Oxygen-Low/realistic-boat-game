@@ -205,7 +205,30 @@ async function run(){
     title('Resume');$('chapter').textContent='Voyage paused'
     resetGame.hidden=dead
     menu.hidden=false;menu.classList.add('paused');$('hud').hidden=true
-    if(!dead)persist()
+    if(!dead)return persist()
+  }
+  const version=document.querySelector<HTMLMetaElement>('meta[name="adrift-version"]')?.content
+  if(version){
+    async function checkVersion(){
+      try{
+        const response=await fetch('/__adrift_version',{cache:'no-store',signal:AbortSignal.timeout(4000)})
+        if(response.ok && response.headers.get('content-type')==='text/plain' && await response.text()!==version
+          && ready && !resetDialog.open && !start.disabled && !volatile){
+          if(started && !dead){
+            if(control.crossing || control.task==='jump' || control.task==='climb')return
+            const saved=playing?pause():persist()
+            if(!saved)return
+            start.disabled=true
+            resetGame.hidden=true
+            try{await saved}
+            catch{start.disabled=false;resetGame.hidden=false;return}
+          }
+          location.reload()
+        }
+      }catch{/* The server may still be restarting. */}
+      finally{window.setTimeout(checkVersion,5000)}
+    }
+    window.setTimeout(checkVersion,5000)
   }
   function drown(){
     if(dead)return

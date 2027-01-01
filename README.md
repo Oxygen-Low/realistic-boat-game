@@ -12,6 +12,14 @@ To start over, press **Esc** and choose **Reset game**, or use the same button o
 
 To keep your cursor free, open [Adrift with mouse capture disabled](http://127.0.0.1:5184/?noLock). Click and drag to look around. It uses the same save. In the standard game, Escape releases the mouse and pauses the voyage.
 
+## Automatic updates
+
+In a built Git checkout, **Play Adrift.cmd**, `npm start`, `npm run preview` and `node serve.mjs` check the current branch's upstream at launch and every three minutes while the server runs. Use a trusted upstream with noninteractive Git access. Pulled code and npm install scripts run with your account's permissions. Use a dedicated checkout since local edits can affect the build or block a pull.
+
+The launcher uses a fast-forward-only pull. When HEAD advances it runs `npm ci` and `npm run build` in the background, then restarts the server on the same port. The game saves and reloads to the title screen when safe. Choose **Continue voyage** to resume. If saving is unavailable, the game keeps the session open. Failed installs and builds leave the previous game running and retry on the next check.
+
+Set `ADRIFT_AUTO_UPDATE=0` before launching to disable updates. The standalone ZIP and `npm run dev` do not pull from Git.
+
 ## A first trip
 
 - Walk or swim with WASD or the arrow keys, turn with the mouse, and hold Shift to move faster. Hold Tab for nearby stations. Press E to interact and Q to step away. Escape pauses and opens controls and settings.
